@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="布告欄">
+<meta name="theme-color" content="#0e0d0b">
+<meta name="robots" content="noindex">
+<title>布告欄</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: #0e0d0b; }
+  body { margin: 0; padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 48px);
+         background: #0e0d0b; color: #f2ece1;
+         font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+  .caps { font-size: 12px; letter-spacing: .25em; color: #8a8275; text-transform: uppercase; }
+  h1 { font-size: 26px; font-weight: 600; margin: 4px 0 4px; }
+  .card { background: #191713; border: 1px solid #2b2720; border-radius: 16px; padding: 16px; margin-top: 14px; }
+  .label { font-size: 13px; color: #8a8275; margin-bottom: 10px; }
+  #cur { font-size: 24px; color: #e8c872; display: flex; align-items: center; gap: 10px; }
+  #cur.none { color: #5e574c; }
+  #cur .dot { width: 10px; height: 10px; border-radius: 50%; background: #e8c872; flex: none; }
+  #cur.none .dot { display: none; }
+  #curSub { font-size: 14px; color: #c9c0b0; margin-top: 6px; min-height: 18px; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; min-width: 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { font: inherit; font-size: 16px; border: 0; border-radius: 12px; padding: 14px 10px;
+           background: #24211b; color: #f2ece1; }
+  button:active { opacity: .6; }
+  button:disabled { opacity: .4; }
+  .gold { background: #d4af37; color: #0e0d0b; font-weight: 600; }
+  .ghost { background: transparent; border: 1px solid #5e574c; color: #c9c0b0; padding: 10px 14px; flex: none !important; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 14px; padding: 8px 14px; border-radius: 999px; color: #c9c0b0; }
+  .chip.sel { background: #e8c872; color: #0e0d0b; }
+  input { font: inherit; font-size: 16px; width: 100%; padding: 13px 12px; border-radius: 12px;
+          border: 1px solid #2b2720; background: #0e0d0b; color: #f2ece1; outline: none; }
+  input:focus { border-color: #d4af37; }
+  #punchTime { font-size: 22px; color: #e8c872; }
+  #punchTime.none { color: #5e574c; font-size: 16px; }
+  #toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 28px); transform: translateX(-50%);
+           background: #e8c872; color: #0e0d0b; padding: 10px 18px; border-radius: 999px; font-size: 15px;
+           opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  #toast.err { background: #e07a6f; }
+  .foot { margin-top: 22px; text-align: center; }
+  .link { background: none; color: #5e574c; font-size: 13px; padding: 6px; }
+  .hidden { display: none !important; }
+  .hint { font-size: 13px; color: #8a8275; line-height: 1.6; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="caps">Office Board</div>
+<h1>布告欄狀態</h1>
+
+<!-- 第一次使用：輸入金鑰 -->
+<div id="setup" class="card hidden">
+  <div class="label">第一次使用，請輸入金鑰</div>
+  <div class="row">
+    <input id="keyInput" type="password" autocomplete="off" placeholder="ACCESS_KEY">
+    <button class="gold" style="flex:none;padding:13px 18px" onclick="saveKey()">確定</button>
+  </div>
+  <div class="hint">金鑰只會存在這支手機上，不會寫在網頁裡。</div>
+</div>
+
+<div id="main" class="hidden">
+  <div class="card">
+    <div class="label">目前顯示</div>
+    <div class="row">
+      <div><div id="cur" class="none"><span class="dot"></span><span id="curText">讀取中…</span></div>
+           <div id="curSub"></div></div>
+      <button class="ghost" id="clearBtn" style="visibility:hidden" onclick="setStatus('')">清除</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">持續多久（時間到自動消失）</div>
+    <div class="chips" id="mins">
+      <button class="chip sel" data-m="0">不限</button>
+      <button class="chip" data-m="15">15 分</button>
+      <button class="chip" data-m="30">30 分</button>
+      <button class="chip" data-m="60">1 小時</button>
+      <button class="chip" data-m="120">2 小時</button>
+      <button class="chip" data-m="240">半天</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">快速設定</div>
+    <div class="grid" id="presets">
+      <button>暫時離開座位</button>
+      <button>開會中</button>
+      <button>外出洽公</button>
+      <button>午休中</button>
+      <button>電話中</button>
+      <button>請勿打擾</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">自訂訊息</div>
+    <div class="row">
+      <input id="custom" maxlength="40" placeholder="例如：在 3F 實驗室" enterkeyhint="send">
+      <button class="gold" style="flex:none;padding:13px 18px" onclick="setCustom()">顯示</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">今日上班</div>
+    <div class="row">
+      <div id="punchTime" class="none">尚未打卡</div>
+      <button class="ghost hidden" id="punchBtn" onclick="punch()">打卡</button>
+    </div>
+  </div>
+
+  <div class="foot"><button class="link" onclick="forgetKey()">更換金鑰</button></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // Apps Script 部署網址（不是秘密；金鑰另外存在手機上）
+  var API_URL = 'https://script.google.com/macros/s/AKfycbw1xitH0AvH8x3mm06PSSzd76QfZLTMufuUl1A5PqDj1iWmg2ElTjxmNsbnWnIMfRHn/exec';
+  var STORE = 'board-key';
+  var KEY = '', mins = 0, busy = false;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function hm(t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function toast(msg, err) {
+    var t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+    clearTimeout(toast.h); toast.h = setTimeout(function () { t.className = ''; }, 2000);
+  }
+  function getKey() { try { return localStorage.getItem(STORE) || ''; } catch (e) { return ''; } }
+  function putKey(k) { try { k ? localStorage.setItem(STORE, k) : localStorage.removeItem(STORE); } catch (e) {} }
+
+  // JSONP 呼叫 Apps Script
+  var seq = 0;
+  function api(params, ok, fail) {
+    var name = '__cb' + (++seq) + '_' + Date.now(), s = document.createElement('script'), done = false;
+    function finish() { done = true; window[name] = function () {}; s.remove(); }
+    window[name] = function (d) { if (done) return; finish(); ok(d); };
+    s.onerror = function () { if (!done) { finish(); fail('無法連線'); } };
+    setTimeout(function () { if (!done) { finish(); fail('連線逾時'); } }, 20000);
+    var q = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+    s.src = API_URL + '?callback=' + name + '&key=' + encodeURIComponent(KEY) + '&' + q + '&_=' + Date.now();
+    document.head.appendChild(s);
+  }
+
+  function call(params, msg) {
+    if (busy) return;
+    busy = true;
+    api(params, function (d) {
+      busy = false;
+      if (!d || !d.ok) {
+        if (d && d.error === 'bad key') { toast('金鑰錯誤，請重新輸入', true); forgetKey(); }
+        else toast('失敗：' + ((d && d.error) || '資料錯誤'), true);
+        return;
+      }
+      render(d);
+      if (msg) toast(msg);
+    }, function (m) { busy = false; toast(m, true); });
+  }
+
+  function render(d) {
+    var st = d.status;
+    $('curText').textContent = st ? st.text : '沒有顯示狀態';
+    $('curSub').textContent = st ? (st.until ? '顯示到 ' + hm(st.until) : hm(st.set) + ' 起，直到清除') : '';
+    $('cur').className = st ? '' : 'none';
+    $('clearBtn').style.visibility = st ? 'visible' : 'hidden';
+    $('punchTime').textContent = d.punch ? hm(d.punch) : '尚未打卡';
+    $('punchTime').className = d.punch ? '' : 'none';
+    $('punchBtn').classList.toggle('hidden', !!d.punch);
+  }
+
+  function refresh() { call({ only: 'status' }); }
+  function setStatus(text) {
+    call({ status: text || 'clear', minutes: mins }, text ? '已顯示「' + text + '」' : '已清除');
+  }
+  function setCustom() {
+    var v = $('custom').value.trim();
+    if (!v) { toast('請先輸入訊息', true); return; }
+    setStatus(v); $('custom').value = ''; $('custom').blur();
+  }
+  function punch() { call({ punch: 1 }, '已記錄上班時間'); }
+
+  function showMain(on) { $('main').classList.toggle('hidden', !on); $('setup').classList.toggle('hidden', on); }
+  function saveKey() {
+    var k = $('keyInput').value.trim();
+    if (!k) return;
+    KEY = k; putKey(k); $('keyInput').value = ''; showMain(true); refresh();
+  }
+  function forgetKey() { KEY = ''; putKey(''); showMain(false); }
+
+  $('mins').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    [].forEach.call(this.children, function (c) { c.classList.remove('sel'); });
+    b.classList.add('sel'); mins = +b.getAttribute('data-m');
+  });
+  $('presets').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (b) setStatus(b.textContent);
+  });
+  $('custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') setCustom(); });
+  $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveKey(); });
+  // 從背景切回來時更新
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && KEY) refresh(); });
+
+  KEY = getKey();
+  if (KEY) { showMain(true); refresh(); } else { showMain(false); }
+</script>
+</body>
+</html>
