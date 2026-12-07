@@ -1,0 +1,324 @@
+/* \u4f48\u544a\u6b04 2026-12-07-v3 \u2014 \u7531 tools/build.py \u7522\u751f\uff0c\u8acb\u52ff\u76f4\u63a5\u4fee\u6539 */
+var BOARD_VERSION = "2026-12-07-v3";
+(function () {
+  var st = document.createElement("style"); st.type = "text/css";
+  st.appendChild(document.createTextNode("\n  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }\n  body {\n    background: #0e0d0b; color: #f2ece1;\n    font-family: \"Microsoft JhengHei\", \"\u5fae\u8edf\u6b63\u9ed1\u9ad4\", \"Segoe UI\", sans-serif;\n    -ms-user-select: none; user-select: none;\n  }\n  .serif { font-family: Cambria, Georgia, \"Times New Roman\", serif; }\n  .caps { text-transform: uppercase; letter-spacing: 0.25em; font-size: 1.5vh; color: #8a8275; }\n\n  /* ---- header / footer ---- */\n  #header { position: absolute; left: 2vw; right: 2vw; top: 2.6vh; height: 8vh; }\n  #header .caps { margin-bottom: 0.6vh; }\n  /* \u81e8\u6642\u72c0\u614b\uff1a\u756b\u9762\u4e2d\u592e\u6d6e\u5c64 */\n  #ov { display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.62); z-index: 5; }\n  #ovc {\n    position: absolute; left: 50%; top: 50%; width: 60vw; height: 44vh; margin: -22vh 0 0 -30vw; box-sizing: border-box;\n    background: #191713; border: 0.35vh solid #d4af37; border-radius: 2.4vh; text-align: center; padding: 5.5vh 2vw 0;\n    box-shadow: 0 1.5vh 4vh rgba(0, 0, 0, 0.5); overflow: hidden;\n  }\n  #ovc .k { font-size: 1.8vh; letter-spacing: 0.35em; color: #c9a24b; }\n  #ovText { font-size: 12vh; color: #e8c872; font-weight: bold; line-height: 1.15; margin-top: 2vh; word-wrap: break-word; }\n  #ovSub { font-size: 3.4vh; color: #f2ece1; margin-top: 2.4vh; }\n  #presence { display: none; font-size: 4.4vh; line-height: 1.15; color: #e8c872; margin-right: 24vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  #presence .pd { display: inline-block; width: 1.6vh; height: 1.6vh; border-radius: 50%; background: #e8c872; margin-right: 0.9vw; vertical-align: middle; }\n  #presence .sub { font-size: 2.2vh; color: #c9c0b0; margin-left: 1.2vw; border: 1px solid #5e574c; border-radius: 1.6vh; padding: 0.3vh 0.8vw; vertical-align: middle; }\n  #pill {\n    position: absolute; right: 0; top: 1.6vh;\n    background: #2b2720; color: #c9c0b0; border-radius: 3vh;\n    padding: 1vh 1.6vw; font-size: 2vh; letter-spacing: 0.1em;\n  }\n  #footer {\n    position: absolute; left: 2vw; right: 2vw; bottom: 0; height: 5vh; line-height: 5vh;\n    border-top: 1px solid #2d2922;\n  }\n  #status { float: left; }\n  #status.err { color: #e07a6f; }\n  #footer .right { float: right; }\n\n  /* ---- cards ---- */\n  .card {\n    position: absolute; box-sizing: border-box; overflow: hidden;\n    background: #191713; border-radius: 1.6vh;\n    box-shadow: 0 0.3vh 1.2vh rgba(0, 0, 0, 0.35); border: 1px solid #2b2720;\n    padding: 2.6vh 1.6vw;\n  }\n  .card h3 { margin: 0 0 1.8vh; font-size: 2.5vh; font-weight: normal; color: #f2ece1; }\n  .card h3 .count { float: right; font-size: 2vh; color: #8a8275; padding-top: 0.4vh; }\n\n  #cClock   { left: 2vw;   top: 12.5vh; width: 28.5vw; height: 30vh; }\n  #cWeather { left: 2vw;   top: 44.5vh; width: 28.5vw; bottom: 7vh; }\n  #cToday   { left: 32vw;  top: 12.5vh; width: 33vw;   bottom: 7vh; }\n  #cNext    { left: 66.5vw; top: 12.5vh; right: 2vw;   bottom: 7vh; }\n\n  /* clock */\n  #time { font-size: 14vh; line-height: 1; color: #f2ece1; margin-top: 0.4vh; }\n  #sec { font-size: 4.5vh; color: #5e574c; margin-left: 0.4vw; }\n  #date { font-size: 3vh; color: #c9c0b0; margin-top: 1.4vh; }\n  #punch { margin-top: 2vh; font-size: 2.8vh; color: #e8c872; letter-spacing: 0.05em; }\n  #punch .lb { display: inline-block; border: 1px solid #5e574c; border-radius: 1.4vh; padding: 0.2vh 0.7vw; margin-right: 0.6vw; font-size: 1.8vh; color: #c9c0b0; }\n  #punch.none { color: #5e574c; }\n\n  /* weather */\n  #wTop { overflow: hidden; }\n  #wIcon { float: left; width: 11vh; height: 11vh; margin-right: 1.2vw; }\n  #wIcon svg, .fc svg { width: 100%; height: 100%; }\n  #wTemp { font-size: 9.5vh; line-height: 1; padding-top: 0.8vh; }\n  #wDesc { font-size: 2.3vh; color: #8a8275; margin-top: 0.6vh; }\n  #wMore { margin-top: 1.6vh; font-size: 2.1vh; color: #c9c0b0; }\n  #wMore span { display: inline-block; background: #24211b; border-radius: 2vh; padding: 0.5vh 0.9vw; margin-right: 0.4vw; }\n  #wDaily { width: 100%; border-collapse: collapse; margin-top: 2.4vh; }\n  #wDaily td { width: 33%; text-align: center; padding: 1.4vh 0 0; font-size: 2vh; color: #8a8275; border-top: 1px solid #2d2922; }\n  .fc { width: 5.5vh; height: 5.5vh; margin: 0.6vh auto; }\n  .hi { color: #f2ece1; }\n  .rain { font-size: 1.8vh; color: #d4af37; }\n\n  /* event lists */\n  .row { position: relative; padding: 1.3vh 0.8vw 1.3vh 3.6vw; border-radius: 1.2vh; margin-bottom: 0.5vh; }\n  .row .dot {\n    position: absolute; left: 0.9vw; top: 1.7vh; width: 2.4vh; height: 2.4vh; box-sizing: border-box;\n    border: 0.25vh solid #5e574c; border-radius: 50%; text-align: center; line-height: 2vh;\n    font-size: 1.6vh; color: #0e0d0b;\n  }\n  .row .tm { font-size: 1.9vh; color: #8a8275; }\n  .row .ti { font-size: 2.7vh; color: #f2ece1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .row .lo { font-size: 1.8vh; color: #5e574c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .row.past .dot { background: #d4af37; border-color: #d4af37; }\n  .row.past .ti { color: #8a8275; }\n  .row.now { background: #3a2f14; }\n  .row.now .dot { border-color: #fff; background: #fff; }\n  .row.now .ti { color: #fff; }\n  .row.now .tm, .row.now .lo { color: #e8c872; }\n  .tag { display: inline-block; margin-left: 0.6vw; background: #e8c872; color: #0e0d0b; border-radius: 1vh; padding: 0 0.6vw; font-size: 1.6vh; }\n\n  .day { font-size: 1.9vh; color: #8a8275; letter-spacing: 0.1em; margin: 1.8vh 0 0.8vh; padding-bottom: 0.6vh; border-bottom: 1px solid #2d2922; }\n  .day.first { margin-top: 0; }\n  .nx { overflow: hidden; padding: 0.9vh 0; }\n  .nx .pl {\n    float: left; width: 9vw; box-sizing: border-box; text-align: center;\n    background: #24211b; color: #c9c0b0; border-radius: 1vh; padding: 0.4vh 0; font-size: 1.9vh;\n  }\n  .nx .bd { margin-left: 10vw; }\n  .nx .ti { font-size: 2.4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .nx .lo { font-size: 1.7vh; color: #5e574c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n  .empty { font-size: 2.4vh; color: #5e574c; padding: 1.5vh 0.8vw; }\n\n  #sleep { display: none; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 10; }\n"));
+  document.getElementsByTagName("head")[0].appendChild(st);
+  document.body.innerHTML = "<div id=\"header\">\n  <div class=\"caps\">Office Board</div>\n  <div id=\"presence\"></div>\n  <div id=\"pill\">\u4eca\u65e5 \u2013 \u5834</div>\n</div>\n\n<div class=\"card\" id=\"cClock\">\n  <div id=\"time\" class=\"serif\">--:--<span id=\"sec\"></span></div>\n  <div id=\"date\"></div>\n  <div id=\"punch\" class=\"none\"></div>\n</div>\n\n<div class=\"card\" id=\"cWeather\">\n  <h3>\u5929\u6c23</h3>\n  <div id=\"wTop\">\n    <div id=\"wIcon\"></div>\n    <div id=\"wTemp\" class=\"serif\">--\u00b0</div>\n    <div id=\"wDesc\">\u8f09\u5165\u4e2d\u2026</div>\n  </div>\n  <div id=\"wMore\"></div>\n  <table id=\"wDaily\"><tr></tr></table>\n</div>\n\n<div class=\"card\" id=\"cToday\">\n  <h3>\u4eca\u5929<span class=\"count\" id=\"todayCount\"></span></h3>\n  <div id=\"today\"><div class=\"empty\">\u884c\u7a0b\u8f09\u5165\u4e2d\u2026</div></div>\n</div>\n\n<div class=\"card\" id=\"cNext\">\n  <h3>\u63a5\u4e0b\u4f86</h3>\n  <div id=\"next\"></div>\n</div>\n\n<div id=\"footer\" class=\"caps\">\n  <span id=\"status\"></span>\n  <span class=\"right\">Schedule \u00b7 Status</span>\n</div>\n<div id=\"ov\"><div id=\"ovc\">\n  <div class=\"k\">STATUS \u00b7 \u76ee\u524d\u72c0\u614b</div>\n  <div id=\"ovText\"></div>\n  <div id=\"ovSub\"></div>\n</div></div>\n<div id=\"sleep\"></div>";
+  window.__boardStarted = true;
+})();
+
+// ============ \u8a2d\u5b9a ============
+var CONFIG = {
+  API_URL: '', // \u7559\u7a7a = \u793a\u7bc4\u8cc7\u6599
+  ACCESS_KEY: '',   // \u5fc5\u9808\u8207 Code.gs \u7684 ACCESS_KEY \u76f8\u540c
+  REFRESH_MIN: 10,           // \u5e7e\u5206\u9418\u66f4\u65b0\u4e00\u6b21
+  WORK_DAYS: [1, 2, 3, 4, 5],  // 0=\u65e5 1=\u4e00 \u2026 6=\u516d
+  START_HOUR: 7,             // 07:00 \u958b\u59cb\u986f\u793a
+  END_HOUR: 18,              // 18:00 \u9ed1\u5c4f
+  MAX_TODAY: 7,              // \u300c\u4eca\u5929\u300d\u6700\u591a\u986f\u793a\u5e7e\u7b46
+  MAX_NEXT: 9                // \u300c\u63a5\u4e0b\u4f86\u300d\u6700\u591a\u986f\u793a\u5e7e\u7b46
+};
+// \u96f2\u7aef\u7248\uff1aSurface \u4e0a\u7684\u555f\u52d5\u6a94\u7528 window.BOARD_CONFIG \u63d0\u4f9b\u7db2\u5740\u8207\u91d1\u9470
+if (window.BOARD_CONFIG) { for (var ck in window.BOARD_CONFIG) CONFIG[ck] = window.BOARD_CONFIG[ck]; }
+// ==============================
+
+var WEEK = ['\u65e5', '\u4e00', '\u4e8c', '\u4e09', '\u56db', '\u4e94', '\u516d'];
+var DAY = 86400000;
+var lastData = null, lastOk = 0, lastError = '', pending = null, active = null, retryTimer = null;
+
+function $(id) { return document.getElementById(id); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function dayStart(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ---------- \u4e0a\u73ed\u6642\u6bb5\u5224\u65b7 ----------
+function isActive(d) {
+  var h = d.getHours();
+  return CONFIG.WORK_DAYS.indexOf(d.getDay()) >= 0 && h >= CONFIG.START_HOUR && h < CONFIG.END_HOUR;
+}
+
+// ---------- \u6642\u9418 ----------
+function tick() {
+  var d = new Date();
+  var a = isActive(d);
+  if (a !== active) {
+    if (active === false && a) { location.reload(); return; } // \u6bcf\u5929\u4e0a\u73ed\u6642\u91cd\u65b0\u6574\u7406\u6574\u9801
+    active = a;
+    $('sleep').style.display = a ? 'none' : 'block';
+    if (a) { load(); }
+  }
+  if (!a) return;
+  $('time').firstChild.nodeValue = hm(d);
+  $('sec').innerHTML = pad(d.getSeconds());
+  $('date').innerHTML = d.getFullYear() + ' \u5e74 ' + (d.getMonth() + 1) + ' \u6708 ' + d.getDate() + ' \u65e5\u3000\u661f\u671f' + WEEK[d.getDay()];
+  if (d.getSeconds() === 0) {
+    if (lastData) renderEvents(lastData.events || []);
+    renderPresence(presence); // \u6642\u9593\u5230\u7684\u72c0\u614b\u81ea\u52d5\u6d88\u5931
+  }
+  updateStatus();
+}
+
+// ---------- \u8b80\u53d6\u8cc7\u6599\uff08JSONP\uff0cIE11 \u53ef\u7528\uff09----------
+var cbSeq = 0;
+function jsonp(extra, ok, fail) {
+  var name = '__board_cb_' + (++cbSeq) + '_' + new Date().getTime();
+  var s = document.createElement('script');
+  var done = false;
+  function finish() {
+    done = true;
+    window[name] = function () {}; // \u903e\u6642\u5f8c\u624d\u56de\u4f86\u7684\u56de\u61c9\u76f4\u63a5\u5ffd\u7565
+    if (s.parentNode) s.parentNode.removeChild(s);
+  }
+  window[name] = function (data) { if (done) return; finish(); ok(data); };
+  s.onerror = function () { if (!done) { finish(); fail('\u7121\u6cd5\u9023\u7dda'); } };
+  setTimeout(function () { if (!done) { finish(); fail('\u9023\u7dda\u903e\u6642'); } }, 30000);
+  s.src = CONFIG.API_URL + '?callback=' + name + '&key=' + encodeURIComponent(CONFIG.ACCESS_KEY) + extra + '&_=' + new Date().getTime();
+  document.getElementsByTagName('head')[0].appendChild(s);
+}
+
+// \u5b8c\u6574\u8cc7\u6599\uff08\u884c\u7a0b\u3001\u5929\u6c23\u3001\u6253\u5361\u3001\u72c0\u614b\uff09
+function load() {
+  if (!CONFIG.API_URL) { onData(demoData()); return; }
+  if (pending) return;
+  pending = true;
+  jsonp('', function (d) { pending = null; onData(d); }, function (m) { pending = null; onError(m); });
+}
+
+// \u53ea\u6293\u72c0\u614b\u8207\u6253\u5361\uff08\u6bcf\u5206\u9418\uff0c\u8b93\u300c\u66ab\u6642\u96e2\u958b\u300d\u7b49\u8a0a\u606f\u5feb\u901f\u51fa\u73fe\uff09
+var statusPending = false;
+function loadStatus() {
+  if (!CONFIG.API_URL || statusPending || pending) return;
+  statusPending = true;
+  jsonp('&only=status', function (d) {
+    statusPending = false;
+    if (d && d.ok) { renderPresence(d.status); renderPunch(d.punch); }
+  }, function () { statusPending = false; });
+}
+
+function onData(data) {
+  if (!data || !data.ok) { onError(data && data.error ? data.error : '\u8cc7\u6599\u932f\u8aa4'); return; }
+  lastData = data; lastOk = new Date().getTime();
+  lastError = (data.errors && data.errors.length) ? data.errors.join('; ') : '';
+  renderEvents(data.events || []);
+  renderWeather(data.weather);
+  renderPunch(data.punch);
+  renderPresence(data.status);
+  updateStatus();
+}
+function onError(msg) {
+  lastError = msg; updateStatus();
+  // \u958b\u6a5f\u6642 Wi-Fi \u53ef\u80fd\u9084\u6c92\u9023\u4e0a\uff1a1 \u5206\u9418\u5f8c\u91cd\u8a66
+  if (!retryTimer) retryTimer = setTimeout(function () { retryTimer = null; if (active) load(); }, 60000);
+}
+
+function updateStatus() {
+  var st = $('status');
+  var txt = lastOk ? '\u66f4\u65b0\u65bc ' + hm(new Date(lastOk)) : '';
+  var stale = lastOk && (new Date().getTime() - lastOk > CONFIG.REFRESH_MIN * 3 * 60000);
+  if (lastError || stale || !lastOk) {
+    st.className = 'err';
+    st.innerHTML = esc((lastError || (lastOk ? '\u8cc7\u6599\u904e\u820a' : '\u7b49\u5f85\u8cc7\u6599')) + (txt ? '\u3000/\u3000' + txt : ''));
+  } else {
+    st.className = '';
+    st.innerHTML = txt + (CONFIG.API_URL ? '' : '\u3000/\u3000\u793a\u7bc4\u8cc7\u6599');
+  }
+}
+
+// ---------- \u884c\u7a0b ----------
+function timeText(e, day) {
+  if (e.allDay) return '\u5168\u5929';
+  var s = e.start < day ? '\u2026' : hm(new Date(e.start));
+  var en = e.end > day + DAY ? '\u2026' : hm(new Date(e.end));
+  return s + ' \u2013 ' + en;
+}
+
+function renderEvents(events) {
+  var now = new Date(), nowT = now.getTime(), today = dayStart(now), tomorrow = today + DAY;
+  var todays = [], nexts = [], i, e;
+  for (i = 0; i < events.length; i++) {
+    e = events[i];
+    if (e.start < tomorrow && e.end > today) todays.push(e);
+    else if (e.start >= tomorrow) nexts.push(e);
+  }
+
+  // \u4eca\u5929
+  var html = '', done = 0;
+  for (i = 0; i < todays.length; i++) {
+    e = todays[i];
+    var cls = 'row', mark = '', tag = '';
+    if (!e.allDay && e.end <= nowT) { cls += ' past'; mark = '\u2713'; done++; }
+    else if (!e.allDay && e.start <= nowT) { cls += ' now'; tag = '<span class="tag">\u9032\u884c\u4e2d</span>'; }
+    if (i < CONFIG.MAX_TODAY) {
+      html += '<div class="' + cls + '"><div class="dot">' + mark + '</div>' +
+        '<div class="tm">' + timeText(e, today) + tag + '</div>' +
+        '<div class="ti">' + esc(e.title) + '</div>' +
+        (e.location ? '<div class="lo">' + esc(e.location) + '</div>' : '') + '</div>';
+    }
+  }
+  if (todays.length > CONFIG.MAX_TODAY) html += '<div class="empty">\u9084\u6709 ' + (todays.length - CONFIG.MAX_TODAY) + ' \u7b46\u2026</div>';
+  if (!todays.length) html = '<div class="empty">\u4eca\u5929\u6c92\u6709\u884c\u7a0b</div>';
+  $('today').innerHTML = html;
+  $('todayCount').innerHTML = todays.length ? done + ' / ' + todays.length : '';
+  $('pill').innerHTML = '\u4eca\u65e5 ' + todays.length + ' \u5834';
+
+  // \u63a5\u4e0b\u4f86
+  html = ''; var lastDay = null;
+  for (i = 0; i < nexts.length && i < CONFIG.MAX_NEXT; i++) {
+    e = nexts[i];
+    var d0 = dayStart(new Date(e.start));
+    if (d0 !== lastDay) {
+      var dd = new Date(d0), diff = Math.round((d0 - today) / DAY);
+      var label = (diff === 1 ? '\u660e\u5929\u3000' : diff === 2 ? '\u5f8c\u5929\u3000' : '') + (dd.getMonth() + 1) + '/' + dd.getDate() + '\uff08' + WEEK[dd.getDay()] + '\uff09';
+      html += '<div class="day' + (lastDay === null ? ' first' : '') + '">' + label + '</div>';
+      lastDay = d0;
+    }
+    html += '<div class="nx"><div class="pl">' + (e.allDay ? '\u5168\u5929' : hm(new Date(e.start))) + '</div>' +
+      '<div class="bd"><div class="ti">' + esc(e.title) + '</div>' +
+      (e.location ? '<div class="lo">' + esc(e.location) + '</div>' : '') + '</div></div>';
+  }
+  if (!nexts.length) html = '<div class="empty">\u8fd1\u671f\u6c92\u6709\u5176\u4ed6\u884c\u7a0b</div>';
+  $('next').innerHTML = html;
+}
+
+// ---------- \u5929\u6c23 ----------
+var C_SUN = '#e8c872', C_CLOUD = '#8a8275', C_RAIN = '#d4af37';
+function svg(inner) { return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' + inner + '</svg>'; }
+function sunG(cx, cy, r) {
+  var s = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + C_SUN + '"/>';
+  for (var i = 0; i < 8; i++) {
+    var a = i * Math.PI / 4, r1 = r + 5, r2 = r + 10;
+    s += '<line x1="' + (cx + r1 * Math.cos(a)).toFixed(1) + '" y1="' + (cy + r1 * Math.sin(a)).toFixed(1) +
+      '" x2="' + (cx + r2 * Math.cos(a)).toFixed(1) + '" y2="' + (cy + r2 * Math.sin(a)).toFixed(1) +
+      '" stroke="' + C_SUN + '" stroke-width="3" stroke-linecap="round"/>';
+  }
+  return s;
+}
+function cloudG(dy) {
+  dy = dy || 0;
+  return '<g fill="' + C_CLOUD + '"><circle cx="24" cy="' + (36 + dy) + '" r="10"/><circle cx="36" cy="' + (30 + dy) +
+    '" r="13"/><circle cx="46" cy="' + (38 + dy) + '" r="9"/><rect x="14" y="' + (36 + dy) + '" width="41" height="11" rx="5.5"/></g>';
+}
+function drops(color, dot) {
+  var s = '';
+  for (var i = 0; i < 3; i++) {
+    var x = 22 + i * 10;
+    s += dot ? '<circle cx="' + x + '" cy="54" r="2.5" fill="' + color + '"/>'
+             : '<line x1="' + x + '" y1="50" x2="' + (x - 3) + '" y2="58" stroke="' + color + '" stroke-width="3" stroke-linecap="round"/>';
+  }
+  return s;
+}
+// WMO weather code \u2192 [\u5716\u793a, \u4e2d\u6587]
+function wmo(c) {
+  if (c === 0) return [svg(sunG(32, 32, 12)), '\u6674'];
+  if (c === 1) return [svg(sunG(32, 32, 12)), '\u5927\u81f4\u6674\u6717'];
+  if (c === 2) return [svg(sunG(22, 22, 9) + cloudG(4)), '\u591a\u96f2\u6642\u6674'];
+  if (c === 3) return [svg(cloudG(0)), '\u9670'];
+  if (c === 45 || c === 48) return [svg(cloudG(-6) + '<g stroke="' + C_CLOUD + '" stroke-width="3" stroke-linecap="round"><line x1="14" y1="50" x2="50" y2="50"/><line x1="20" y1="57" x2="44" y2="57"/></g>'), '\u6709\u9727'];
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return [svg(cloudG(-6) + drops(C_RAIN)), c >= 65 && c <= 67 || c === 82 ? '\u5927\u96e8' : (c <= 57 ? '\u6bdb\u6bdb\u96e8' : '\u96e8')];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return [svg(cloudG(-6) + drops('#c9c0b0', true)), '\u96ea'];
+  if (c >= 95) return [svg(cloudG(-6) + '<polygon points="34,44 26,56 32,56 28,64 40,50 34,50 38,44" fill="' + C_SUN + '"/>'), '\u96f7\u96e8'];
+  return [svg(cloudG(0)), ''];
+}
+
+// ---------- \u81e8\u6642\u72c0\u614b ----------
+var presence = null;
+function renderPresence(st) {
+  presence = st || null;
+  var el = $('presence'), now = new Date();
+  if (st && st.until && st.until <= now.getTime()) st = null;
+  if (st && dayStart(new Date(st.set)) !== dayStart(now)) st = null;
+  if (!st) { el.innerHTML = ''; $('ov').style.display = 'none'; return; }
+  var sub = st.until ? '\u81f3 ' + hm(new Date(st.until)) : hm(new Date(st.set)) + ' \u8d77';
+  el.innerHTML = '<span class="pd"></span>' + esc(st.text) + '<span class="sub">' + sub + '</span>';
+  // \u4e2d\u592e\u6d6e\u5c64\uff1a\u5b57\u6578\u591a\u6642\u81ea\u52d5\u7e2e\u5c0f\u5b57\u7d1a
+  var len = st.text.length;
+  $('ovText').style.fontSize = Math.max(5.5, Math.min(12, len <= 8 ? 92 / len : 160 / len)) + 'vh';
+  $('ovText').innerHTML = esc(st.text);
+  $('ovSub').innerHTML = st.until ? '\u9810\u8a08 ' + hm(new Date(st.until)) + ' \u56de\u4f86' : hm(new Date(st.set)) + ' \u8d77';
+  $('ov').style.display = 'block';
+}
+
+// ---------- \u4e0a\u73ed\u6253\u5361 ----------
+function renderPunch(t) {
+  var el = $('punch');
+  if (t && dayStart(new Date(t)) === dayStart(new Date())) {
+    el.className = '';
+    el.innerHTML = '<span class="lb">\u4e0a\u73ed</span>' + hm(new Date(t));
+  } else {
+    el.className = 'none';
+    el.innerHTML = '<span class="lb">\u4e0a\u73ed</span>\u5c1a\u672a\u6253\u5361';
+  }
+}
+
+function renderWeather(w) {
+  if (!w) return;
+  var cur = wmo(w.code);
+  $('wIcon').innerHTML = cur[0];
+  $('wTemp').innerHTML = Math.round(w.temp) + '\u00b0';
+  $('wDesc').innerHTML = cur[1];
+  $('wMore').innerHTML = '<span>\u9ad4\u611f ' + Math.round(w.feels) + '\u00b0</span><span>\u6fd5\u5ea6 ' + w.humidity + '%</span>' +
+    (w.daily && w.daily[0] ? '<span>\u964d\u96e8 ' + w.daily[0].rain + '%</span>' : '');
+  var row = '';
+  for (var i = 1; i < (w.daily || []).length; i++) {
+    var d = w.daily[i], p = d.date.split('-');
+    var dt = new Date(+p[0], +p[1] - 1, +p[2]);
+    row += '<td>' + (i === 1 ? '\u660e\u5929' : '\u9031' + WEEK[dt.getDay()]) +
+      '<div class="fc">' + wmo(d.code)[0] + '</div>' +
+      '<span class="hi">' + Math.round(d.max) + '\u00b0</span> / ' + Math.round(d.min) + '\u00b0' +
+      '<div class="rain">\u964d\u96e8 ' + d.rain + '%</div></td>';
+  }
+  $('wDaily').innerHTML = '<tbody><tr>' + row + '</tr></tbody>';
+}
+
+// ---------- \u793a\u7bc4\u8cc7\u6599\uff08API_URL \u7559\u7a7a\u6642\u4f7f\u7528\uff09----------
+function demoData() {
+  var t = dayStart(new Date()), H = 3600000;
+  return {
+    ok: true,
+    events: [
+      { title: '\u90e8\u9580\u9031\u6703', start: t + 9 * H, end: t + 10 * H, allDay: false, location: '3F \u6703\u8b70\u5ba4' },
+      { title: '\u5c08\u6848\u9032\u5ea6\u6aa2\u8a0e', start: t + 10.5 * H, end: t + 12 * H, allDay: false, location: '3F \u6703\u8b70\u5ba4' },
+      { title: '\u6559\u5b78\u7814\u7a76\u6703', start: t + 13.5 * H, end: t + 15 * H, allDay: false, location: '2F \u5c0f\u6703\u8b70\u5ba4' },
+      { title: '\u4f9b\u61c9\u5546\u4f86\u8a2a', start: t + DAY + 10 * H, end: t + DAY + 11 * H, allDay: false, location: '1F \u63a5\u5f85\u5ba4' },
+      { title: '\u793e\u5718 15', start: t + DAY + 13 * H, end: t + DAY + 14 * H, allDay: false, location: '' },
+      { title: '\u6d88\u9632\u6f14\u7df4\u8aaa\u660e\u6703', start: t + 3 * DAY + 14 * H, end: t + 3 * DAY + 15 * H, allDay: false, location: '\u5168\u68df' },
+      { title: '\u5168\u5e02\u6a21\u64ec\u8003', start: t + 4 * DAY, end: t + 5 * DAY, allDay: true, location: '' }
+    ],
+    punch: t + 8 * H + 12 * 60000,
+    status: { text: '\u958b\u6703\u4e2d', set: new Date().getTime() - 10 * 60000, until: new Date().getTime() + 50 * 60000 },
+    weather: { temp: 21.4, feels: 20.8, humidity: 72, code: 2, daily: [
+      { date: ymd(t), code: 2, max: 24, min: 17, rain: 20 },
+      { date: ymd(t + DAY), code: 61, max: 22, min: 16, rain: 70 },
+      { date: ymd(t + 2 * DAY), code: 3, max: 20, min: 15, rain: 30 },
+      { date: ymd(t + 3 * DAY), code: 0, max: 23, min: 15, rain: 10 }
+    ]}
+  };
+}
+function ymd(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+// ---------- \u81ea\u52d5\u66f4\u65b0\uff08\u96f2\u7aef\u7248\u624d\u555f\u7528\uff09----------
+// \u6bcf\u5206\u9418\u8b80 GitHub \u4e0a\u7684 version.js\uff1b\u7248\u672c\u4e0d\u540c\u5c31\u91cd\u65b0\u8f09\u5165\uff0810 \u5206\u9418\u5167\u6700\u591a\u4e00\u6b21\uff0c\u907f\u514d CDN \u5feb\u53d6\u9020\u6210\u91cd\u8907\u5237\u65b0\uff09
+if (window.BOARD_BASE && typeof BOARD_VERSION !== 'undefined') {
+  window.__boardVersion = function (v) {
+    if (!v || v === BOARD_VERSION) return;
+    var last = +((window.name || '').split('reload:')[1] || 0), now = new Date().getTime();
+    if (now - last > 10 * 60000) { window.name = 'reload:' + now; location.reload(); }
+  };
+  setInterval(function () {
+    if (!active) return;
+    var s = document.createElement('script');
+    s.onload = s.onerror = function () { if (s.parentNode) s.parentNode.removeChild(s); };
+    s.src = window.BOARD_BASE + 'version.js?_=' + new Date().getTime();
+    document.getElementsByTagName('head')[0].appendChild(s);
+  }, 60000);
+}
+
+// ---------- \u555f\u52d5 ----------
+tick();
+setInterval(tick, 1000);
+setInterval(function () { if (active) load(); }, CONFIG.REFRESH_MIN * 60000);
+setInterval(function () { if (active) loadStatus(); }, 60000);
