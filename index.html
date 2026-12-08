@@ -52,6 +52,13 @@
   .link { background: none; color: #5e574c; font-size: 13px; padding: 6px; }
   .hidden { display: none !important; }
   .hint { font-size: 13px; color: #8a8275; line-height: 1.6; margin-top: 10px; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button { flex: none; width: 52px; font-size: 22px; padding: 10px 0; }
+  #otVal { flex: 1; text-align: center; font-size: 24px; color: #f2ece1; }
+  #otVal small { font-size: 14px; color: #8a8275; margin-left: 4px; }
+  #otInfo { font-size: 15px; color: #c9c0b0; line-height: 1.7; margin-top: 12px; }
+  #otInfo b { color: #e8c872; font-weight: 600; }
+  #otNow { font-size: 13px; color: #8a8275; }
 </style>
 </head>
 <body>
@@ -119,6 +126,23 @@
     </div>
   </div>
 
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <div class="label" style="margin:0">今日加班</div>
+      <div id="otNow" style="text-align:right"></div>
+    </div>
+    <div class="stepper">
+      <button onclick="otStep(-0.5)">－</button>
+      <div id="otVal">1<small>小時</small></div>
+      <button onclick="otStep(0.5)">＋</button>
+    </div>
+    <div id="otInfo"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="gold" onclick="setOt(otPick)">設定加班</button>
+      <button class="ghost hidden" id="otClear" onclick="setOt(0)">取消加班</button>
+    </div>
+  </div>
+
   <div class="foot"><button class="link" onclick="forgetKey()">更換金鑰</button></div>
 </div>
 
@@ -129,6 +153,7 @@
   var API_URL = 'https://script.google.com/macros/s/AKfycbw1xitH0AvH8x3mm06PSSzd76QfZLTMufuUl1A5PqDj1iWmg2ElTjxmNsbnWnIMfRHn/exec';
   var STORE = 'board-key';
   var KEY = '', mins = 0, busy = false;
+  var OT_MAX = 4, otPick = 1, otSaved = 0, punchT = null;
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -137,6 +162,33 @@
     var t = $('toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
     clearTimeout(toast.h); toast.h = setTimeout(function () { t.className = ''; }, 2000);
   }
+  // 預計下班：2026/12/31 前最早 07:30 上班；2027/1/1 起最早 07:00；上班滿 9 小時（含午休）
+  function offTime(t) {
+    var d = new Date(t); d.setSeconds(0, 0);
+    var earliest = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 30);
+    if (d.getFullYear() >= 2027) earliest.setMinutes(0);
+    return Math.max(d.getTime(), earliest.getTime()) + 9 * 3600000;
+  }
+  // 加班：正常下班後先休息 30 分鐘；每日最多 12 小時 → 最多加班 4 小時
+  var H = 3600000, REST = 30 * 60000;
+  function fmtH(h) { return (h % 1 ? h.toFixed(1) : String(h)); }
+  function renderOt() {
+    $('otVal').innerHTML = fmtH(otPick) + '<small>小時</small>';
+    $('otNow').textContent = otSaved ? '目前：' + fmtH(otSaved) + ' 小時' : '目前：未加班';
+    $('otClear').classList.toggle('hidden', !otSaved);
+    if (!punchT) {
+      $('otInfo').innerHTML = '打卡後會顯示加班時段（最多 ' + OT_MAX + ' 小時）';
+      return;
+    }
+    var off = offTime(punchT), s = off + REST;
+    $('otInfo').innerHTML =
+      '正常下班 ' + hm(off) + '　休息 ' + hm(off) + '–' + hm(s) + '<br>' +
+      '加班 <b>' + hm(s) + ' – ' + hm(s + otPick * H) + '</b><br>' +
+      '<span style="color:#8a8275;font-size:13px">最晚可加班到 ' + hm(s + OT_MAX * H) + '（每日上限 12 小時）</span>';
+  }
+  function otStep(d) { otPick = Math.max(0.5, Math.min(OT_MAX, otPick + d)); renderOt(); }
+  function setOt(h) { call({ ot: h }, h ? '已設定加班 ' + fmtH(h) + ' 小時' : '已取消加班'); }
+
   function getKey() { try { return localStorage.getItem(STORE) || ''; } catch (e) { return ''; } }
   function putKey(k) { try { k ? localStorage.setItem(STORE, k) : localStorage.removeItem(STORE); } catch (e) {} }
 
@@ -174,9 +226,14 @@
     $('curSub').textContent = st ? (st.until ? '顯示到 ' + hm(st.until) : hm(st.set) + ' 起，直到清除') : '';
     $('cur').className = st ? '' : 'none';
     $('clearBtn').style.visibility = st ? 'visible' : 'hidden';
-    $('punchTime').textContent = d.punch ? hm(d.punch) : '尚未打卡';
+    $('punchTime').textContent = d.punch ? hm(d.punch) + '　→ 下班 ' + hm(offTime(d.punch)) : '尚未打卡';
     $('punchTime').className = d.punch ? '' : 'none';
     $('punchBtn').classList.toggle('hidden', !!d.punch);
+    punchT = d.punch || null;
+    var newOt = d.ot || 0;
+    if (newOt && newOt !== otSaved) otPick = newOt;
+    otSaved = newOt;
+    renderOt();
   }
 
   function refresh() { call({ only: 'status' }); }
