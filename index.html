@@ -152,6 +152,15 @@
     </div>
   </div>
 
+  <div class="card">
+    <div class="label">自動「會議中」</div>
+    <div class="row">
+      <input id="kwInput" maxlength="200" placeholder="例如：王小明, 資訊組" enterkeyhint="done">
+      <button class="gold" style="flex:none;padding:13px 18px" onclick="saveKw()">儲存</button>
+    </div>
+    <div class="hint" id="kwHint">會議室行事曆的活動標題含有任一關鍵字，開會前 10 分鐘起布告欄會自動顯示「會議中」與會議時間。多個關鍵字用逗號分開；清空後儲存 = 關閉。</div>
+  </div>
+
   <div class="foot"><button class="link" onclick="forgetKey()">更換金鑰</button></div>
 </div>
 
@@ -232,13 +241,15 @@
   function render(d) {
     var st = d.status;
     $('curText').textContent = st ? st.text : '沒有顯示狀態';
-    $('curSub').textContent = st ? (st.until ? '顯示到 ' + hm(st.until) : hm(st.set) + ' 起，直到清除') : '';
+    $('curSub').textContent = !st ? '' : st.auto ? hm(st.start) + ' – ' + hm(st.end) + '　自動偵測，按清除可略過這場'
+      : (st.until ? '顯示到 ' + hm(st.until) : hm(st.set) + ' 起，直到清除');
     $('cur').className = st ? '' : 'none';
     $('clearBtn').style.visibility = st ? 'visible' : 'hidden';
     $('punchTime').textContent = d.punch ? hm(d.punch) + '　→ 下班 ' + hm(offTime(d.punch)) : '尚未打卡';
     $('punchTime').className = d.punch ? '' : 'none';
     $('punchBtn').classList.toggle('hidden', !!d.punch);
     punchT = d.punch || null;
+    if (d.kw && document.activeElement !== $('kwInput')) $('kwInput').value = d.kw.join(', ');
     var newOt = d.ot || 0;
     if (newOt && newOt !== otSaved) otPick = newOt;
     otSaved = newOt;
@@ -274,6 +285,11 @@
     if (!v) { toast('請先輸入訊息', true); return; }
     setStatus(v); $('custom').value = ''; $('custom').blur();
   }
+  function saveKw() {
+    var v = $('kwInput').value.trim();
+    $('kwInput').blur();
+    call({ kw: v }, v ? '已儲存關鍵字' : '已關閉自動會議中');
+  }
   function punch() { call({ punch: 1 }, '已記錄上班時間'); }
 
   function showMain(on) { $('main').classList.toggle('hidden', !on); $('setup').classList.toggle('hidden', on); }
@@ -301,6 +317,7 @@
     var b = e.target.closest('button'); if (b) setStatus(b.textContent);
   });
   $('custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') setCustom(); });
+  $('kwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveKw(); });
   $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveKey(); });
   // 從背景切回來時更新
   document.addEventListener('visibilitychange', function () { if (!document.hidden && KEY) refresh(); });
