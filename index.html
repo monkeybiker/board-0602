@@ -52,6 +52,10 @@
   .link { background: none; color: #5e574c; font-size: 13px; padding: 6px; }
   .hidden { display: none !important; }
   .hint { font-size: 13px; color: #8a8275; line-height: 1.6; margin-top: 10px; }
+  .until { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: #c9c0b0; }
+  .until input { width: auto; flex: 1; padding: 9px 12px; min-height: 42px; -webkit-appearance: none; }
+  .until input.sel { border-color: #e8c872; color: #e8c872; }
+  .until .ghost { padding: 9px 12px; }
   .stepper { display: flex; align-items: center; gap: 12px; }
   .stepper button { flex: none; width: 52px; font-size: 22px; padding: 10px 0; }
   #otVal { flex: 1; text-align: center; font-size: 24px; color: #f2ece1; }
@@ -95,6 +99,11 @@
       <button class="chip" data-m="60">1 小時</button>
       <button class="chip" data-m="120">2 小時</button>
       <button class="chip" data-m="240">半天</button>
+    </div>
+    <div class="until">
+      <span>或顯示到</span>
+      <input id="untilTime" type="time">
+      <button class="ghost hidden" id="untilClear" onclick="clearUntil(true)">✕</button>
     </div>
   </div>
 
@@ -237,8 +246,28 @@
   }
 
   function refresh() { call({ only: 'status' }); }
+  // 指定「顯示到 HH:MM」→ 換算成從現在起的分鐘數
+  function untilMinutes() {
+    var v = $('untilTime').value;
+    if (!v) return null;
+    var a = v.split(':'), now = new Date();
+    var t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +a[0], +a[1]);
+    return Math.ceil((t - now) / 60000);
+  }
+  function clearUntil(resetChip) {
+    $('untilTime').value = ''; $('untilTime').className = ''; $('untilClear').classList.add('hidden');
+    if (resetChip) { mins = 0; $('mins').children[0].classList.add('sel'); }
+  }
   function setStatus(text) {
-    call({ status: text || 'clear', minutes: mins }, text ? '已顯示「' + text + '」' : '已清除');
+    var m = mins;
+    if (text) {
+      var u = untilMinutes();
+      if (u !== null) {
+        if (u <= 0) { toast('結束時間已經過了', true); return; }
+        m = u;
+      }
+    }
+    call({ status: text || 'clear', minutes: m }, text ? '已顯示「' + text + '」' : '已清除');
   }
   function setCustom() {
     var v = $('custom').value.trim();
@@ -259,6 +288,14 @@
     var b = e.target.closest('.chip'); if (!b) return;
     [].forEach.call(this.children, function (c) { c.classList.remove('sel'); });
     b.classList.add('sel'); mins = +b.getAttribute('data-m');
+    clearUntil();
+  });
+  $('untilTime').addEventListener('change', function () {
+    var on = !!this.value;
+    this.className = on ? 'sel' : '';
+    $('untilClear').classList.toggle('hidden', !on);
+    if (on) [].forEach.call($('mins').children, function (c) { c.classList.remove('sel'); });
+    else $('mins').children[0].classList.add('sel'), mins = 0;
   });
   $('presets').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (b) setStatus(b.textContent);
