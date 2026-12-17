@@ -56,6 +56,13 @@
   .until input { width: auto; flex: 1; padding: 9px 12px; min-height: 42px; -webkit-appearance: none; }
   .until input.sel { border-color: #e8c872; color: #e8c872; }
   .until .ghost { padding: 9px 12px; }
+  .step { font-size: 15px; color: #f2ece1; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .step .n { width: 22px; height: 22px; border-radius: 50%; background: #e8c872; color: #0e0d0b; font-size: 13px;
+             font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+  .step .sub { font-size: 12px; color: #8a8275; }
+  #presets button.sel { background: #e8c872; color: #0e0d0b; font-weight: 600; }
+  #custom.sel { border-color: #e8c872; }
+  .send { width: 100%; margin-top: 18px; padding: 16px 10px; font-size: 17px; }
   .stepper { display: flex; align-items: center; gap: 12px; }
   .stepper button { flex: none; width: 52px; font-size: 22px; padding: 10px 0; }
   #otVal { flex: 1; text-align: center; font-size: 24px; color: #f2ece1; }
@@ -90,8 +97,20 @@
     </div>
   </div>
 
+  <!-- 設定狀態：① 選內容 → ② 選時間 → ③ 送出 -->
   <div class="card">
-    <div class="label">持續多久（時間到自動消失）</div>
+    <div class="step"><span class="n">1</span>顯示內容</div>
+    <div class="grid" id="presets">
+      <button>暫時離開座位</button>
+      <button>開會中</button>
+      <button>外出洽公</button>
+      <button>午休中</button>
+      <button>電話中</button>
+      <button>請勿打擾</button>
+    </div>
+    <input id="custom" maxlength="40" placeholder="或自己輸入，例如：在 3F 實驗室" enterkeyhint="done" style="margin-top:10px">
+
+    <div class="step" style="margin-top:20px"><span class="n">2</span>持續多久<span class="sub">時間到自動消失</span></div>
     <div class="chips" id="mins">
       <button class="chip sel" data-m="0">不限</button>
       <button class="chip" data-m="15">15 分</button>
@@ -103,35 +122,23 @@
     <div class="until">
       <span>或顯示到</span>
       <input id="untilTime" type="time">
-      <button class="ghost hidden" id="untilClear" onclick="clearUntil(true)">✕</button>
+      <button class="ghost hidden" id="untilClear" onclick="clearUntil(true); updateSend()">✕</button>
     </div>
-  </div>
 
-  <div class="card">
-    <div class="label">快速設定</div>
-    <div class="grid" id="presets">
-      <button>暫時離開座位</button>
-      <button>開會中</button>
-      <button>外出洽公</button>
-      <button>午休中</button>
-      <button>電話中</button>
-      <button>請勿打擾</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="label">自訂訊息</div>
-    <div class="row">
-      <input id="custom" maxlength="40" placeholder="例如：在 3F 實驗室" enterkeyhint="send">
-      <button class="gold" style="flex:none;padding:13px 18px" onclick="setCustom()">顯示</button>
-    </div>
+    <button class="gold send" id="sendBtn" onclick="sendStatus()" disabled>請先選擇顯示內容</button>
   </div>
 
   <div class="card">
     <div class="label">今日上班</div>
     <div class="row">
       <div id="punchTime" class="none">尚未打卡</div>
-      <button class="ghost hidden" id="punchBtn" onclick="punch()">打卡</button>
+      <button class="ghost hidden" id="punchBtn" onclick="punch()">現在打卡</button>
+      <button class="ghost" id="editBtn" onclick="openPunchEdit()">修改</button>
+    </div>
+    <div class="until hidden" id="punchEdit">
+      <span>上班時間</span>
+      <input id="punchInput" type="time">
+      <button class="gold" style="flex:none;padding:9px 16px" onclick="savePunch()">儲存</button>
     </div>
   </div>
 
@@ -170,7 +177,7 @@
   // Apps Script 部署網址（不是秘密；金鑰另外存在手機上）
   var API_URL = 'https://script.google.com/macros/s/AKfycbw1xitH0AvH8x3mm06PSSzd76QfZLTMufuUl1A5PqDj1iWmg2ElTjxmNsbnWnIMfRHn/exec';
   var STORE = 'board-key';
-  var KEY = '', mins = 0, busy = false;
+  var KEY = '', mins = 0, busy = false, pick = '';
   var OT_MAX = 4, otPick = 1, otSaved = 0, punchT = null;
 
   function $(id) { return document.getElementById(id); }
@@ -248,6 +255,7 @@
     $('punchTime').textContent = d.punch ? hm(d.punch) + '　→ 下班 ' + hm(offTime(d.punch)) : '尚未打卡';
     $('punchTime').className = d.punch ? '' : 'none';
     $('punchBtn').classList.toggle('hidden', !!d.punch);
+    $('editBtn').textContent = d.punch ? '修改' : '手動輸入';
     punchT = d.punch || null;
     if (d.kw && document.activeElement !== $('kwInput')) $('kwInput').value = d.kw.join(', ');
     var newOt = d.ot || 0;
@@ -274,16 +282,35 @@
     if (text) {
       var u = untilMinutes();
       if (u !== null) {
-        if (u <= 0) { toast('結束時間已經過了', true); return; }
+        if (u <= 0) { toast('結束時間已經過了', true); return false; }
         m = u;
       }
     }
     call({ status: text || 'clear', minutes: m }, text ? '已顯示「' + text + '」' : '已清除');
+    return true;
   }
-  function setCustom() {
-    var v = $('custom').value.trim();
-    if (!v) { toast('請先輸入訊息', true); return; }
-    setStatus(v); $('custom').value = ''; $('custom').blur();
+  // ① 選內容（按鈕或自己輸入）→ ② 選時間 → ③ 按下方按鈕才送出
+  function selectPick(text, btn) {
+    pick = text;
+    [].forEach.call($('presets').children, function (c) { c.classList.toggle('sel', c === btn); });
+    $('custom').classList.toggle('sel', !btn && !!text);
+    if (btn) $('custom').value = '';
+    updateSend();
+  }
+  function durText() {
+    var v = $('untilTime').value;
+    if (v) return '到 ' + v;
+    var c = $('mins').querySelector('.sel');
+    return mins ? c.textContent.replace(' ', '') : '不限時間';
+  }
+  function updateSend() {
+    var b = $('sendBtn');
+    b.disabled = !pick;
+    b.textContent = pick ? '顯示「' + pick + '」・' + durText() : '請先選擇顯示內容';
+  }
+  function sendStatus() {
+    if (!pick) return;
+    if (setStatus(pick)) { selectPick('', null); $('custom').value = ''; }
   }
   function saveKw() {
     var v = $('kwInput').value.trim();
@@ -291,6 +318,20 @@
     call({ kw: v }, v ? '已儲存關鍵字' : '已關閉自動會議中');
   }
   function punch() { call({ punch: 1 }, '已記錄上班時間'); }
+  // 手動輸入／修改今天的上班時間（忘了刷 NFC、或時間要更正）
+  function openPunchEdit() {
+    var e = $('punchEdit'), open = e.classList.contains('hidden');
+    e.classList.toggle('hidden', !open);
+    if (open) $('punchInput').value = hm(punchT || Date.now());
+  }
+  function savePunch() {
+    var v = $('punchInput').value;
+    if (!v) { toast('請選擇時間', true); return; }
+    var a = v.split(':'), n = new Date();
+    if (new Date(n.getFullYear(), n.getMonth(), n.getDate(), +a[0], +a[1]) > n) { toast('上班時間不能晚於現在', true); return; }
+    call({ punch: v }, '上班時間已設為 ' + v);
+    $('punchEdit').classList.add('hidden');
+  }
 
   function showMain(on) { $('main').classList.toggle('hidden', !on); $('setup').classList.toggle('hidden', on); }
   function saveKey() {
@@ -305,6 +346,7 @@
     [].forEach.call(this.children, function (c) { c.classList.remove('sel'); });
     b.classList.add('sel'); mins = +b.getAttribute('data-m');
     clearUntil();
+    updateSend();
   });
   $('untilTime').addEventListener('change', function () {
     var on = !!this.value;
@@ -312,11 +354,14 @@
     $('untilClear').classList.toggle('hidden', !on);
     if (on) [].forEach.call($('mins').children, function (c) { c.classList.remove('sel'); });
     else $('mins').children[0].classList.add('sel'), mins = 0;
+    updateSend();
   });
   $('presets').addEventListener('click', function (e) {
-    var b = e.target.closest('button'); if (b) setStatus(b.textContent);
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('sel')) selectPick('', null); else selectPick(b.textContent, b);
   });
-  $('custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') setCustom(); });
+  $('custom').addEventListener('input', function () { selectPick(this.value.trim(), null); });
+  $('custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
   $('kwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveKw(); });
   $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') saveKey(); });
   // 從背景切回來時更新
