@@ -95,6 +95,12 @@
            <div id="curSub"></div></div>
       <button class="ghost" id="clearBtn" style="visibility:hidden" onclick="setStatus('')">清除</button>
     </div>
+    <!-- 差假期間才出現：提早回來就按這裡 -->
+    <button class="gold send hidden" id="backBtn" onclick="setBack(1)">我回來了</button>
+    <div class="row hidden" id="backRow" style="margin-top:14px">
+      <div id="backInfo" style="font-size:14px;color:#c9c0b0"></div>
+      <button class="ghost" onclick="setBack(0)">復原</button>
+    </div>
   </div>
 
   <!-- 設定狀態：① 選內容 → ② 選時間 → ③ 送出 -->
@@ -252,6 +258,17 @@
       : (st.until ? '顯示到 ' + hm(st.until) : hm(st.set) + ' 起，直到清除');
     $('cur').className = st ? '' : 'none';
     $('clearBtn').style.visibility = st ? 'visible' : 'hidden';
+    // 差假：和布告欄同樣的優先順序（差假開始後才設定的手動狀態會蓋過差假）
+    var a = d.away, out = a && !a.back;
+    if (out && !(st && !st.auto && st.set >= a.from)) {
+      $('curText').textContent = a.kind;
+      $('curSub').textContent = awayTime(a) + (a.reason ? '　' + a.reason : '');
+      $('cur').className = '';
+      $('clearBtn').style.visibility = 'hidden';
+    }
+    $('backBtn').classList.toggle('hidden', !out);
+    $('backRow').classList.toggle('hidden', !(a && a.back));
+    if (a && a.back) $('backInfo').textContent = '已提早返回：' + a.kind + ' ' + awayTime(a);
     $('punchTime').textContent = d.punch ? hm(d.punch) + '　→ 下班 ' + hm(offTime(d.punch)) : '尚未打卡';
     $('punchTime').className = d.punch ? '' : 'none';
     $('punchBtn').classList.toggle('hidden', !!d.punch);
@@ -265,6 +282,15 @@
   }
 
   function refresh() { call({ only: 'status' }); }
+  // 差假時間：同一天寫時間，跨日寫日期
+  function awayTime(a) {
+    var s = new Date(a.start), e = new Date(a.end - 1);
+    function md(x) { return (x.getMonth() + 1) + '/' + x.getDate(); }
+    if (s.toDateString() !== e.toDateString()) return md(s) + ' – ' + md(e);
+    return a.allDay ? '全天' : hm(a.start) + ' – ' + hm(a.end);
+  }
+  // 提早回來：只結束布告欄的差假畫面，不改行事曆
+  function setBack(on) { call({ back: on }, on ? '歡迎回來，約 1 分鐘內恢復正常畫面' : '已恢復差假畫面'); }
   // 指定「顯示到 HH:MM」→ 換算成從現在起的分鐘數
   function untilMinutes() {
     var v = $('untilTime').value;
