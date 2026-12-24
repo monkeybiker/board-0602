@@ -1,1 +1,1 @@
-window.__boardVersion && window.__boardVersion("2026-12-24-v20");
+window.__boardVersion && window.__boardVersion("2026-12-24-v21");
